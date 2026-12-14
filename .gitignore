@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+*.apk
+*.jks
+*.keystore
+*.p12
+*.log
+.env*
+supabase/.temp/
+supabase/.branches/
+.DS_Store
+local/
+*.secret
+*.tsbuildinfo
