@@ -1,7 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { score, validate, transition, grids } from "../src/model";
-import { seed, members, template } from "../src/data";
+import { catalog } from "../scripts/areas";
+import { canEdit } from "../src/model";
+const template = (i: number) => ({
+  ...catalog[i].data,
+  due: "2027-01-18",
+  consultation: "Aportes del equipo",
+  existing: "Indicaciones de ingreso",
+});
 test("25 cruces en el método 5×5", () => {
   for (let p = 1; p <= 5; p++)
     for (let s = 1; s <= 5; s++) {
@@ -59,24 +66,54 @@ test("Rechaza factores fuera de escala, fechas y valores ausentes", () => {
   ])
     assert.throws(() => validate({ ...template(1), ...bad } as any));
 });
-test("Permisos y evidencia de cierre", () => {
-  const list = seed(),
-    s = members[1],
-    w = members[2];
-  assert.throws(() => transition(w, list[0], "approve"));
-  assert.throws(() => transition(s, list[1], "close", undefined, ""));
-  const r = list[1];
-  r.data.residual = [5, 5];
+
+test("Separación de áreas, autores y rol de consulta", () => {
+  const d = template(0);
+  const u = {
+    name: "Equipo",
+    id: "a",
+    username: "equipo",
+    active: true,
+    role: "worker",
+    area: d.area,
+    must_change: false,
+  } as const;
+  const s = { ...u, id: "b", role: "supervisor" } as const;
+  const r = { id: "first", code: 1, ...transition(u, null, "save", d) };
+  assert.ok(canEdit(u, r) && canEdit(s, r));
+  for (const invalid of [
+    { ...u, id: "b" },
+    { ...s, role: "reader" as const },
+    { ...s, area: "Otra" },
+    { ...u, must_change: true },
+    { ...s, active: false },
+  ]) {
+    assert.equal(canEdit(invalid, r), false);
+    assert.throws(() => transition(invalid, r, "save", d));
+  }
+  assert.throws(() => transition(u, r, "approve"));
   assert.throws(() =>
-    transition(s, r, "close", undefined, "Cierre sin reducción"),
+    transition(s, { ...r, data: catalog[0].data }, "approve"),
   );
-  const item = transition(
-    s,
-    list[2],
-    "close",
-    undefined,
-    "Recorrido registrado",
+  const a = { ...r, ...transition(s, r, "approve") };
+  assert.throws(() => transition(s, a, "close"));
+  assert.throws(() =>
+    transition(
+      s,
+      { ...a, data: { ...d, residual: [3, 3, 3, 3, 3] } },
+      "close",
+      undefined,
+      "Inspección pendiente",
+    ),
   );
-  assert.equal(item.status, "closed");
-  assert.equal(item.revision, list[2].revision + 1);
+  assert.equal(
+    transition(s, a, "close", undefined, "Inspección completada").status,
+    "closed",
+  );
+});
+test("Los documentos no simulan inspecciones ni plazos", () => {
+  assert.equal(catalog.length, 12);
+  assert.equal(new Set(catalog.map((r) => r.data.area)).size, 6);
+  for (const r of catalog)
+    assert.ok(r.reference && !r.data.due && !r.data.consultation);
 });

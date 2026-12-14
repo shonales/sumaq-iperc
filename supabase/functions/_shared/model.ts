@@ -8,6 +8,7 @@ export const roles = {
   admin: "Administrador",
   supervisor: "Supervisor SST",
   worker: "Trabajador",
+  reader: "Consulta",
 };
 export type Role = keyof typeof roles;
 export type Person = {
@@ -16,6 +17,8 @@ export type Person = {
   username: string;
   role: Role;
   active: boolean;
+  area: string | null;
+  must_change: boolean;
 };
 export const states = {
   review: "En revisión",
@@ -201,6 +204,7 @@ export type EventLog = {
   previous?: Entry;
 };
 export type Item = {
+  reference?: string | null;
   id: string;
   code: number;
   author: string;
@@ -247,6 +251,8 @@ export function validate(v: Entry) {
     if (typeof x !== "string" || !x.trim() || x.length > 500)
       throw Error("Completa todos los campos con un máximo de 500 caracteres.");
   }
+  if (v.area.trim().length < 2 || v.area.trim().length > 110)
+    throw Error("El área requiere de 2 a 110 caracteres.");
   if (!types.includes(v.type) || !situations.includes(v.situation))
     throw Error("Revisa el tipo de peligro y la tarea.");
   for (const a of [v.initial, v.residual]) {
@@ -277,10 +283,25 @@ export function validate(v: Entry) {
     fields.map((k) => [k, typeof v[k] === "string" ? v[k].trim() : v[k]]),
   ) as Entry;
 }
+export function inArea(u: Person, area: string) {
+  return (
+    u.active &&
+    !u.must_change &&
+    (u.role === "admin" || (!!u.area && u.area === area))
+  );
+}
+export function canReview(u: Person) {
+  return (
+    u.active &&
+    !u.must_change &&
+    (u.role === "admin" || u.role === "supervisor")
+  );
+}
 export function canEdit(u: Person, r: Item) {
   return (
     (r.status === "review" || r.status === "returned") &&
-    (u.role !== "worker" || u.id === r.author)
+    inArea(u, r.data.area) &&
+    (canReview(u) || (u.role === "worker" && u.id === r.author))
   );
 }
 export function transition(
@@ -291,6 +312,10 @@ export function transition(
   comment = "",
 ) {
   if (!user.active) throw Error("Acceso suspendido.");
+  if (user.must_change || user.role === "reader")
+    throw Error("No tienes permiso para realizar esta acción.");
+  if (old && !inArea(user, old.data.area))
+    throw Error("Registro fuera de tu área.");
   if (typeof comment !== "string" || comment.length > 500)
     throw Error("La nota admite hasta 500 caracteres.");
   let status: State = "review",
@@ -298,12 +323,18 @@ export function transition(
   const data = action === "save" && entry ? validate(entry) : old?.data;
   if (!data) throw Error("Faltan los datos de evaluación.");
   if (action === "save") {
+    if (!inArea(user, data.area) || (old && old.data.area !== data.area))
+      throw Error("No se permite registrar o mover esta ficha a otra área.");
     if (!entry || (old && !canEdit(user, old)))
       throw Error("No puedes editar esta evaluación.");
   } else {
-    if (!old || user.role === "worker")
-      throw Error("Se requiere un supervisor.");
+    if (!old || !canReview(user)) throw Error("Se requiere un supervisor.");
     if (action === "approve" && old.status === "review") {
+      if (!data.consultation || !data.existing || !data.due)
+        throw Error(
+          "Edita la ficha y completa la consulta, los controles actuales y el plazo.",
+        );
+      validate(data);
       status = "active";
       label = "Plan aprobado";
     } else if (

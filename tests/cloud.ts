@@ -2,15 +2,24 @@ import { readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { url, publishable } from "../src/config";
-import { template, account } from "../src/data";
+import { account } from "../src/data";
 import assert from "node:assert/strict";
+import { catalog } from "../scripts/areas";
+const area = "Biblioteca Central";
+const template = (i: number) => ({
+  ...catalog[8 + (i % 2)].data,
+  due: "2026-12-30",
+  consultation: "Verificación interna",
+  existing: "Inducción de personal",
+});
 const admin = createClient(url, process.env.SUMAQ_SERVER_KEY!);
 const client = () =>
   createClient(url, publishable, { auth: { persistSession: false } });
 const root = client(),
   worker = client(),
   supervisor = client(),
-  stranger = client();
+  stranger = client(),
+  reader = client();
 const password = randomBytes(18).toString("base64url") + "A8!";
 const users: string[] = [];
 const records: string[] = [];
@@ -37,13 +46,15 @@ try {
   for (const [role, c] of [
     ["worker", worker],
     ["supervisor", supervisor],
-    ["worker", stranger],
+    ["supervisor", stranger],
+    ["reader", reader],
   ] as const) {
     const username = "prueba" + randomBytes(5).toString("hex");
     await send(root, {
       action: "create",
       name: "Prueba " + username,
       role,
+      area: c === stranger ? "Comedor universitario" : area,
       username,
       password,
     });
@@ -54,10 +65,31 @@ try {
       .single();
     users.push(data!.id);
     await signIn(c, username);
+    assert.equal((await c.from("assessments").select("id")).data?.length, 0);
+    await send(c, { action: "save", data: template(0) }, false);
+    const pw = randomBytes(18).toString("base64url") + "Z2!";
+    await send(c, { action: "change_own", password: pw });
+    await signIn(c, username, pw);
+    const { data: views } = await c.from("assessments").select("*");
+    assert.ok(
+      views?.length &&
+        views.every(
+          (v) =>
+            v.data.area === (c === stranger ? "Comedor universitario" : area),
+        ),
+    );
   }
-  console.log("OK · Alta y sesión de los tres roles");
+  console.log("OK · Alta y sesión de los cuatro roles y rotación obligatoria");
   const { id } = await send(worker, { action: "save", data: template(0) });
   records.push(id);
+  await send(reader, { action: "save", data: template(0) }, false);
+  await send(reader, { action: "approve", id, revision: 1 }, false);
+  await send(
+    worker,
+    { action: "save", data: { ...template(1), area: "Comedor universitario" } },
+    false,
+  );
+
   assert.equal(
     (await stranger.from("assessments").select("id").eq("id", id)).data?.length,
     0,
@@ -115,6 +147,7 @@ try {
     action: "access",
     id: users[0],
     role: "worker",
+    area,
     active: false,
   });
   assert.equal(

@@ -12,7 +12,7 @@
 | S14S1 · integración | Relacionar área, proceso y puesto con una responsabilidad explícita. |
 | S14S2 · UNE 66177 | Unificar la documentación y conservar trazabilidad para revisar el proceso. |
 | S15S1 · IUMSS | Planificar, ejecutar, verificar y corregir mediante estados e historial. |
-| S15S2 · madurez | Mostrar brechas y acciones pendientes. No asignar una madurez institucional a partir de estos ejemplos. |
+| S15S2 · madurez | Mostrar brechas y acciones pendientes. No asignar una madurez institucional a partir de estas fichas. |
 | Plan de auditoría integrada | La segunda página menciona la IPERC en otra organización. Conservar evidencia y fechas, sin trasladar sus datos a la universidad. |
 | Artículo sobre IA y educación | Contexto pedagógico. No aporta una escala IPERC. Hacer transparente el cálculo y evitar puntuaciones automáticas sin criterio humano. |
 
@@ -21,7 +21,7 @@ Los ocho documentos son de consulta local. No se redistribuirán diapositivas, a
 ## Entregas y criterios de aceptación
 
 1. **Método.** Calcular cada escala sin mezclar sus índices. Añadir como alternativa la suma A+B+C+D multiplicada por la severidad del formato [SST-FT-003, anexo 7 de la UNAJ](https://www.portal.unaj.edu.pe/sites/default/files/Resol-rectorales-2026/ResolucionRectoral-004-2026-R-UNAJ.pdf#page=134). Consultar la [orientación de SUNAFIL](https://www.gob.pe/institucion/sunafil/noticias/1404099-sunafil-oriento-a-mas-de-15-mil-trabajadores-para-promover-la-correcta-evaluacion-de-riesgos-en-las-empresas).
-2. **Trabajo en equipo.** Separar ejemplos locales y base compartida. Trabajador registra y corrige sus propuestas, supervisor revisa y verifica, administración gestiona cuentas y accesos. Validar los permisos en servidor y evitar sobrescrituras simultáneas.
+2. **Trabajo en equipo.** Exigir una cuenta. Consulta lee y exporta, Trabajador registra y corrige sus propuestas, Supervisor SST revisa y verifica su área y Administración gestiona cuentas y accesos. Validar los permisos en servidor y evitar sobrescrituras simultáneas.
 3. **Aplicación.** Diseñar un panel, matriz filtrable, asistente guiado, detalle con historial y plan de acción. Permitir descargar matrices para revisión. Empaquetar la misma interfaz para Android con recursos locales.
 4. **Verificación.** Probar tablas y extremos, navegación de escritorio y móvil, persistencia, cuentas de prueba, accesos denegados, revisión, cierre, exportaciones y firma del APK.
-5. **Entrega.** Publicar código y web en GitHub. Entregar APK, manual ilustrado, guía de administración y caso para la exposición, manteniendo credenciales y claves privadas fuera del repositorio.
+5. **Entrega.** Publicar código y web en GitHub. Presentar un manual de funcionamiento ilustrado con instrucciones por rol, referencias e indicaciones para web y Android. Mantener credenciales y claves privadas fuera del repositorio.

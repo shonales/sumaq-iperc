@@ -1,6 +1,13 @@
 import { useState } from "react";
 import { Pencil, Check, FileDown } from "lucide-react";
-import { type Action, type Item, type Person, canEdit, score } from "./model";
+import {
+  type Action,
+  type Item,
+  type Person,
+  canEdit,
+  canReview,
+  score,
+} from "./model";
 import { Modal, code, Status, ScoreText, dt } from "./ui";
 export function Detail({
   r,
@@ -23,7 +30,7 @@ export function Detail({
     [err, error] = useState(""),
     [busy, lock] = useState(false);
   const d = r.data,
-    reviewed = user.role !== "worker",
+    reviewed = canReview(user),
     block = score(d.method, d.residual).priority;
   const change = async (a: Action) => {
     lock(true);
@@ -56,11 +63,18 @@ export function Detail({
           Registró {people.find((x) => x.id === r.author)?.name ?? "el equipo"}{" "}
           · Versión {r.revision}
         </small>
+        {r.reference && <p className="hint">Fuente inicial · {r.reference}</p>}
+        {!d.due && (
+          <p className="warning">
+            Para aprobar esta ficha hay que completar la consulta al personal,
+            los controles actuales y el plazo.
+          </p>
+        )}
         <dl>
           {items.map(([k, v]) => (
             <div key={k}>
               <dt>{k}</dt>
-              <dd>{v}</dd>
+              <dd>{v || "Pendiente de verificación"}</dd>
             </div>
           ))}
         </dl>
@@ -77,7 +91,7 @@ export function Detail({
         <h3>{d.hierarchy.join(" · ")}</h3>
         <p>{d.measure}</p>
         <p>
-          <b>{d.responsible}</b> · Plazo {dt(d.due)}
+          <b>{d.responsible}</b> · Plazo {d.due ? dt(d.due) : "por definir"}
         </p>
         <details>
           <summary>Historial de cambios ({r.history.length})</summary>
@@ -148,7 +162,7 @@ export function Detail({
             )}
             {r.status === "review" && (
               <button
-                disabled={busy}
+                disabled={busy || !d.due}
                 className="primary"
                 onClick={() => change("approve")}
               >

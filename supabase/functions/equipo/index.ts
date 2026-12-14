@@ -27,7 +27,16 @@ Deno.serve(async (req) => {
       data: { user },
     } = await db.auth.getUser(jwt);
     if (!user) return fail("Vuelve a iniciar sesión.", 401);
-    const { data: actor } = await db
+    // El token del solicitante mantiene las políticas de lectura también en la función.
+    const client = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY")!,
+      {
+        global: { headers: { Authorization: "Bearer " + jwt } },
+        auth: { persistSession: false, autoRefreshToken: false },
+      },
+    );
+    const { data: actor } = await client
       .from("people")
       .select("*")
       .eq("id", user.id)
@@ -38,11 +47,52 @@ Deno.serve(async (req) => {
     if (raw.length > 16000) return fail("Solicitud muy grande.");
     const body = JSON.parse(raw);
     const { action, id } = body;
+    if (action === "change_own") {
+      if (
+        typeof body.password !== "string" ||
+        body.password.length < 12 ||
+        body.password.length > 64
+      )
+        return fail("Usa de 12 a 64 caracteres.");
+      const response = await fetch(
+        Deno.env.get("SUPABASE_URL")! + "/auth/v1/user",
+        {
+          method: "PUT",
+          headers: {
+            apikey: Deno.env.get("SUPABASE_ANON_KEY")!,
+            Authorization: "Bearer " + jwt,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ password: body.password }),
+        },
+      );
+      if (!response.ok)
+        return fail(
+          "Usa una clave distinta de la anterior y vuelve a intentarlo.",
+        );
+      const q = await db
+        .from("people")
+        .update({ must_change: false, session_after: new Date().toISOString() })
+        .eq("id", actor.id);
+      if (q.error)
+        return fail("Solicita a administración un restablecimiento de clave.");
+      return respond({ ok: true });
+    }
+    if (actor.must_change) return fail("Cambia la clave temporal.", 403);
     if (["create", "access", "password"].includes(action)) {
       if (actor.role !== "admin")
         return fail("Se requiere administración.", 403);
       const { username, name, role, password, active } = body;
-      if (action !== "password" && !["supervisor", "worker"].includes(role))
+      const area = typeof body.area === "string" ? body.area.trim() : "";
+      if (
+        action !== "password" &&
+        (area.length < 2 || area.length > 110 || area.includes("*"))
+      )
+        return fail("Indica un área de 2 a 110 caracteres.");
+      if (
+        action !== "password" &&
+        !["supervisor", "worker", "reader"].includes(role)
+      )
         return fail("Rol no permitido.");
       if (
         action !== "access" &&
@@ -71,7 +121,14 @@ Deno.serve(async (req) => {
           );
         const insert = await db
           .from("people")
-          .insert({ id: data.user.id, username, name: name.trim(), role });
+          .insert({
+            id: data.user.id,
+            username,
+            name: name.trim(),
+            role,
+            area,
+            must_change: true,
+          });
         if (insert.error) {
           await db.auth.admin.deleteUser(data.user.id);
           return fail("No se pudo guardar el perfil.");
@@ -88,20 +145,39 @@ Deno.serve(async (req) => {
           if (typeof active !== "boolean") return fail("Estado no válido.");
           const r = await db
             .from("people")
-            .update({ active, role })
+            .update({
+              active,
+              role,
+              area,
+              session_after: new Date().toISOString(),
+            })
             .eq("id", id)
             .neq("role", "admin");
           if (r.error) return fail("No se pudo cambiar el acceso.");
         } else {
           const r = await db.auth.admin.updateUserById(id, { password });
           if (r.error) return fail("No se pudo cambiar la clave.");
+          const q = await db
+            .from("people")
+            .update({
+              must_change: true,
+              session_after: new Date().toISOString(),
+            })
+            .eq("id", id)
+            .neq("role", "admin");
+          if (q.error) return fail("Revisa el estado de la cuenta.");
         }
       }
       return respond({ ok: true });
     }
+    if (actor.role === "reader") return fail("Perfil de solo consulta.", 403);
     let old = null;
     if (id) {
-      const r = await db.from("assessments").select("*").eq("id", id).single();
+      const r = await client
+        .from("assessments")
+        .select("*")
+        .eq("id", id)
+        .single();
       old = r.data;
       if (!old || (actor.role === "worker" && old.author !== actor.id))
         return fail("Registro no disponible.", 403);

@@ -6,7 +6,6 @@ import {
   ListChecks,
   Users,
   BookOpen,
-  Landmark,
   Bell,
   ChevronsUpDown,
   Menu,
@@ -20,7 +19,7 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
-  LogIn,
+  LogOut,
   CloudCheck,
   RefreshCw,
   Grid3X3,
@@ -48,15 +47,7 @@ import {
   transition,
   hints,
 } from "./model";
-import {
-  command,
-  db,
-  members,
-  localItems,
-  storageSave,
-  seed,
-  loadTeam,
-} from "./data";
+import { command, db, loadTeam } from "./data";
 import {
   Modal,
   AreaIcon,
@@ -69,7 +60,7 @@ import {
 } from "./ui";
 import { Editor } from "./Form";
 import { Detail } from "./Detail";
-import { Team, Account } from "./Accounts";
+import { Team, Account, Login, type Workspace } from "./Accounts";
 const pages = [
   "Resumen",
   "Matriz IPERC",
@@ -81,7 +72,8 @@ const pages = [
 const icons = [LayoutDashboard, Table2, ListChecks, Users, Grid3X3, BookOpen];
 const urgent = (r: Item) =>
   score(r.data.method, r.data.initial).priority && r.status !== "closed";
-const late = (r: Item) => r.status !== "closed" && r.data.due < today();
+const late = (r: Item) =>
+  r.status !== "closed" && !!r.data.due && r.data.due < today();
 const fold = (s: string) =>
   s
     .normalize("NFD")
@@ -195,7 +187,7 @@ function Dashboard({
   items: Item[];
   filter: (x: Partial<typeof defaults>) => void;
   open: (r: Item) => void;
-  add: () => void;
+  add?: () => void;
 }) {
   const stats = [
     {
@@ -242,10 +234,16 @@ function Dashboard({
         </div>
         <h1>Panel de prevención</h1>
         <p>Seguridad y salud en el trabajo</p>
-        <button onClick={add} className="primary">
-          <Plus />
-          Nueva evaluación
-        </button>
+        {add ? (
+          <button onClick={add} className="primary">
+            <Plus />
+            Nueva evaluación
+          </button>
+        ) : (
+          <button className="primary" onClick={() => filter({})}>
+            Consultar matriz
+          </button>
+        )}
       </section>
       <section className="stats">
         {stats.map((x) => (
@@ -296,7 +294,7 @@ function Dashboard({
               <ClipboardList />
               <h3>Aún no hay evaluaciones</h3>
               <p>Registra un peligro para empezar tu matriz.</p>
-              <button onClick={add}>Crear evaluación</button>
+              {add && <button onClick={add}>Crear evaluación</button>}
             </div>
           )}
         </section>
@@ -332,7 +330,7 @@ function Guide() {
           <p>{hints[m]}</p>
           <p>
             {m === "unaj"
-              ? "A mide personas expuestas, B procedimientos, C capacitación y D frecuencia de exposición. Cada índice va de 1 a 3, igual que la severidad. Ejemplo del anexo 7 de la UNAJ."
+              ? "A mide personas expuestas, B procedimientos, C capacitación y D frecuencia de exposición. Cada índice va de 1 a 3, igual que la severidad. Referencia del anexo 7 de la UNAJ."
               : m === "ae"
                 ? "A es común y E casi imposible. La severidad va de 1 (catastrófica) a 5 (menor). El número se consulta en la tabla."
                 : "Multiplica la probabilidad y la severidad, ambas de 1 a 5. El curso indica acción inmediata cuando el resultado llega a 15."}
@@ -349,8 +347,8 @@ function Guide() {
           <div>
             <dt>Identifica</dt>
             <dd>
-              Separa la fuente de daño (piso húmedo), el evento (resbalón) y su
-              consecuencia (contusión). Consulta al personal del puesto.
+              Distingue la fuente de daño, el evento que podría ocurrir y su
+              consecuencia. Consulta al personal del puesto.
             </dd>
           </div>
           <div>
@@ -388,23 +386,47 @@ function Guide() {
   );
 }
 function App() {
+  const [workspace, enter] = useState<Workspace>();
+  useEffect(() => {
+    if (!workspace) {
+      const back = () => (window as any).Android?.exit();
+      window.addEventListener("sumaq-back", back);
+      return () => window.removeEventListener("sumaq-back", back);
+    }
+  }, [workspace]);
+  return workspace ? (
+    <WorkspaceView initial={workspace} leave={() => enter(undefined)} />
+  ) : (
+    <Login enter={enter} />
+  );
+}
+function WorkspaceView({
+  initial,
+  leave,
+}: {
+  initial: Workspace;
+  leave: () => void;
+}) {
   const [page, pageTo] = useState(0),
     [drawer, menu] = useState(false),
     [mode, modal] = useState(""),
     [selection, pick] = useState<Item>();
-  const [demo, local] = useState(true),
-    [user, as] = useState(members[0]),
-    [people, team] = useState(members),
-    [rows, store] = useState<Item[]>(localItems);
+  const [user, as] = useState(initial.user),
+    [people, team] = useState(initial.people),
+    [items, store] = useState(initial.items);
+  const areas = [
+    ...new Set([
+      ...items.map((r) => r.data.area),
+      ...people.flatMap((p) => (p.area ? [p.area] : [])),
+    ]),
+  ].sort((a, b) => a.localeCompare(b, "es"));
+  const writable = user.role !== "reader";
   const [msg, tell] = useState(""),
     [f, filters] = useState(defaults),
     [more, expand] = useState(false),
     [loading, wait] = useState(false);
   const epoch = useRef(0),
     timer = useRef<number>(0);
-  const items = rows.filter(
-    (r) => user.role !== "worker" || r.author === user.id,
-  );
   const close = () => {
     modal("");
     pick(undefined);
@@ -426,27 +448,25 @@ function App() {
     const ticket = ++epoch.current;
     const data = await loadTeam();
     if (ticket !== epoch.current) return;
-    if (demo) nav(0);
+    if (
+      data.user.id !== user.id ||
+      data.user.area !== user.area ||
+      data.user.role !== user.role ||
+      data.user.must_change
+    ) {
+      logout();
+      return;
+    }
     as(data.user);
     team(data.people);
     store(data.items);
-    local(false);
   }
   function logout() {
     ++epoch.current;
     db.auth.signOut({ scope: "local" }).catch(() => {});
-    as(members[0]);
-    team(members);
-    store(localItems());
-    local(true);
-    nav(0);
+    leave();
   }
   useEffect(() => {
-    if (demo) {
-      const read = () => store(localItems());
-      window.addEventListener("storage", read);
-      return () => window.removeEventListener("storage", read);
-    }
     const sync = () => {
       if (!document.hidden)
         reload().catch((e) => {
@@ -458,13 +478,13 @@ function App() {
           notice(e.message);
         });
     };
-    const id = setInterval(sync, 40000);
+    const id = setInterval(sync, 30000);
     window.addEventListener("focus", sync);
     return () => {
       clearInterval(id);
       window.removeEventListener("focus", sync);
     };
-  }, [demo]);
+  }, []);
   useEffect(() => {
     const back = () => {
       if (mode)
@@ -490,19 +510,7 @@ function App() {
   const account = () => modal("account");
   async function save(action: Action, data?: Entry, comment?: string) {
     const old = selection;
-    if (demo) {
-      const all: Item[] = localItems();
-      if (old && all.find((i) => i.id === old.id)?.revision !== old.revision)
-        throw Error("Hay una versión más reciente. Actualiza la matriz.");
-      const r = {
-        id: old?.id ?? crypto.randomUUID(),
-        code: old?.code ?? Math.max(0, ...all.map((i) => i.code)) + 1,
-        ...transition(user, old ?? null, action, data, comment),
-      };
-      const next = [r, ...all.filter((i) => i.id !== r.id)];
-      storageSave(next);
-      store(next);
-    } else {
+    {
       await command({
         action,
         data,
@@ -555,7 +563,7 @@ function App() {
     wait(true);
     try {
       const file = await import("./reports");
-      await file.download(kind, list, demo);
+      await file.download(kind, list);
       if (mode === "export") close();
     } catch (e) {
       notice("No se pudo generar el archivo. " + (e as Error).message);
@@ -563,29 +571,6 @@ function App() {
       wait(false);
     }
   }
-  const common = {
-    user,
-    demo,
-    close,
-    change: (p: Person) => {
-      as(p);
-      nav(0);
-    },
-    reload,
-    logout,
-    reset: () => {
-      if (
-        confirm(
-          "Se perderán los cambios de esta demostración local. ¿Restaurar ejemplos?",
-        )
-      ) {
-        const x = seed();
-        storageSave(x);
-        store(x);
-        nav(0);
-      }
-    },
-  };
   const activeFilters = Object.values(f).some(Boolean);
   return (
     <>
@@ -606,7 +591,7 @@ function App() {
         <nav>
           {pages.map((title, i) => {
             const Icon = icons[i];
-            if (i === 3 && user.role === "worker") return null;
+            if (i === 3 && user.role !== "admin") return null;
             return (
               <div key={i}>
                 {(i === 0 || i === 4) && (
@@ -665,35 +650,23 @@ function App() {
             <Menu />
           </button>
           <div className="university">
-            <Landmark />
+            <img className="unaj" src="./unaj.png" alt="UNAJ" />
             <b>Universidad Nacional de Juliaca</b>
           </div>
-          <b className="mobile">Sumaq IPERC</b>
+          <img className="mobile unaj" src="./unaj.png" alt="UNAJ" />
           <div className="spacer" />
-          {demo ? (
-            <>
-              <button className="mode" onClick={account}>
-                Modo demo
-              </button>
-              <button className="login" onClick={() => modal("login")}>
-                <LogIn />
-                Iniciar sesión
-              </button>
-            </>
-          ) : (
-            <button
-              className="mode"
-              onClick={() =>
-                reload()
-                  .then(() => notice("Matriz actualizada."))
-                  .catch((e) => notice(e.message))
-              }
-            >
-              <CloudCheck />
-              En línea
-              <RefreshCw size={14} />
-            </button>
-          )}
+          <button
+            className="mode"
+            onClick={() =>
+              reload()
+                .then(() => notice("Matriz actualizada."))
+                .catch((e) => notice(e.message))
+            }
+          >
+            <CloudCheck />
+            En línea
+            <RefreshCw size={14} />
+          </button>
           <button
             title="Alertas"
             aria-label="Alertas"
@@ -703,10 +676,29 @@ function App() {
             <Bell />
             {items.some((r) => urgent(r) || late(r)) && <i />}
           </button>
+          <button
+            className="icon"
+            title="Cerrar sesión"
+            aria-label="Cerrar sesión"
+            onClick={logout}
+          >
+            <LogOut />
+          </button>
         </header>
         <div className="content">
+          {user.area && (
+            <div className="scopeNote">
+              <b>{roles[user.role]}</b>
+              <span>{user.area}</span>
+            </div>
+          )}
           {page === 0 && (
-            <Dashboard items={items} filter={goMatrix} open={show} add={add} />
+            <Dashboard
+              items={items}
+              filter={goMatrix}
+              open={show}
+              add={writable ? add : undefined}
+            />
           )}
           {(page === 1 || plan) && (
             <>
@@ -727,7 +719,7 @@ function App() {
                     <Download />
                     Exportar
                   </button>
-                  {!plan && (
+                  {!plan && writable && (
                     <button className="primary" onClick={add}>
                       <Plus />
                       Nueva evaluación
@@ -735,6 +727,26 @@ function App() {
                   )}
                 </div>
               </div>
+              {!plan && (
+                <div className="areaBar">
+                  <label>
+                    Matriz por área
+                    <Select
+                      label="Matriz por área"
+                      value={f.area}
+                      onChange={(area) => filters({ ...defaults, area })}
+                      options={{
+                        "": "Todas las áreas disponibles",
+                        ...Object.fromEntries(areas.map((a) => [a, a])),
+                      }}
+                    />
+                  </label>
+                  <span>
+                    {visible.length} {visible.length === 1 ? "ficha" : "fichas"}{" "}
+                    · {user.area ?? areas.length + " áreas"}
+                  </span>
+                </div>
+              )}
               <section className={plan ? "panel matrix plan" : "panel matrix"}>
                 <div className="filters row wrap">
                   <div className="search">
@@ -769,17 +781,19 @@ function App() {
                 </div>
                 {(more || f.mode || f.level) && (
                   <div className="filters row wrap second">
-                    <Select
-                      label="Área"
-                      value={f.area}
-                      options={{
-                        "": "Todas las áreas",
-                        ...Object.fromEntries(
-                          items.map((r) => [r.data.area, r.data.area]),
-                        ),
-                      }}
-                      onChange={(v) => set("area", v)}
-                    />
+                    {plan && (
+                      <Select
+                        label="Área"
+                        value={f.area}
+                        options={{
+                          "": "Todas las áreas",
+                          ...Object.fromEntries(
+                            items.map((r) => [r.data.area, r.data.area]),
+                          ),
+                        }}
+                        onChange={(v) => set("area", v)}
+                      />
+                    )}
                     <Select
                       label="Método"
                       options={{ "": "Todos los métodos", ...methods }}
@@ -891,26 +905,22 @@ function App() {
                         ? "Prueba a quitar los filtros."
                         : plan
                           ? "Los planes aparecerán al aprobar una evaluación."
-                          : "Crea tu primera evaluación."}
+                          : writable
+                            ? "Crea tu primera evaluación."
+                            : "Todavía no hay fichas para consultar en tu área."}
                     </p>
                   </div>
                 )}
                 <div className="total">
                   {visible.length}{" "}
                   {visible.length === 1 ? "registro" : "registros"} ·{" "}
-                  {demo ? "Demostración local" : "Espacio del equipo"}
+                  {f.area || user.area || "Todas las áreas"}
                 </div>
               </section>
             </>
           )}
-          {page === 3 && (
-            <Team
-              user={user}
-              people={people}
-              demo={demo}
-              open={account}
-              reload={reload}
-            />
+          {page === 3 && user.role === "admin" && (
+            <Team people={people} areas={areas} reload={reload} />
           )}
           {page === 4 && <Guide />}
           {page === 5 && (
@@ -927,7 +937,7 @@ function App() {
                 <ol>
                   <li>
                     En <b>Nueva evaluación</b> identifica el peligro y a quién
-                    afecta. En modo demo puedes elegir un ejemplo.
+                    afecta. Verifica el área antes de guardar.
                   </li>
                   <li>
                     Valora el riesgo actual, plantea medidas y estima el
@@ -952,25 +962,26 @@ function App() {
                   Manual de usuario y administración
                 </button>
                 <p>
-                  La demostración se guarda en este dispositivo. Inicia sesión
-                  para trabajar en la base compartida. Al recargar la página
-                  tendrás que identificarte de nuevo.
+                  El acceso requiere internet. Los permisos dependen del rol y
+                  del área asignada. Cierra la sesión al terminar.
                 </p>
               </div>
               <div className="panel pad">
                 <h2>Sobre Sumaq IPERC</h2>
                 <p>
-                  Proyecto académico de la Unidad II. Los ejemplos son
-                  ficticios. Los registros no constituyen una evaluación oficial
-                  ni autorizan tareas peligrosas.
+                  Sistemas Integrados de Gestión · Unidad II. Las fichas
+                  documentales requieren consulta y validación de SST. La
+                  aplicación no autoriza actividades peligrosas.
+                </p>
+                <p>
+                  <b>Integrantes</b> · M. A. J. A. y T. C. E. R.
                 </p>
                 <button onClick={() => nav(4)}>Consultar metodología</button>
               </div>
             </>
           )}
           <div className="foot">
-            Sumaq IPERC · Proyecto académico UNAJ
-            {demo ? " · Datos de demostración" : ""}
+            Sumaq IPERC · Proyecto académico UNAJ · Unidad II
           </div>
         </div>
       </main>
@@ -979,7 +990,9 @@ function App() {
           item={selection}
           close={close}
           save={(d) => save("save", d)}
-          demo={demo}
+          areas={areas}
+          fixedArea={selection?.data.area ?? user.area}
+          preferred={page === 1 ? f.area : ""}
         />
       )}
       {mode === "detail" && selection && (
@@ -993,8 +1006,8 @@ function App() {
           download={() => download("pdf", [selection])}
         />
       )}
-      {["account", "login"].includes(mode) && (
-        <Account {...common} login={mode === "login"} />
+      {mode === "account" && (
+        <Account user={user} close={close} logout={logout} />
       )}
       {mode === "export" && (
         <Modal title="Exportar matriz" close={close}>

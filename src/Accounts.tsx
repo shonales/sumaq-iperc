@@ -2,195 +2,308 @@ import { useState } from "react";
 import {
   LogOut,
   KeyRound,
-  ShieldCheck,
   UserPlus,
-  Users,
-  RefreshCw,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  FileText,
+  Smartphone,
+  LockKeyhole,
+  Settings2,
 } from "lucide-react";
 import { Modal, Select } from "./ui";
-import { roles, type Person } from "./model";
-import { db, account, command, members } from "./data";
-type Props = {
-  user: Person;
-  demo: boolean;
-  close: () => void;
-  change: (p: Person) => void;
-  reload: () => Promise<void>;
-  logout: () => void;
-  reset: () => void;
+import { roles, type Person, type Role } from "./model";
+import { db, account, command, loadTeam } from "./data";
+const rights = {
+  worker:
+    "Consulta y exporta su área. Registra fichas y edita las propias en revisión u observadas.",
+  supervisor:
+    "Consulta y exporta su área. Registra, corrige, aprueba, devuelve, verifica y reabre sus fichas y las de su área.",
+  reader:
+    "Consulta y exporta la matriz de su área. Sin permisos de registro, edición o aprobación.",
+  admin:
+    "Administra cuentas y permisos. Registra, revisa, exporta y supervisa todas las áreas.",
 };
-export function Account(props: Props & { login: boolean }) {
-  const { user, demo, close, change, reload, logout, reset, login } = props;
-  const [err, error] = useState(""),
-    [busy, lock] = useState(false),
-    [result, success] = useState("");
+function Secret({
+  label = "Contraseña",
+  name = "password",
+  login = false,
+}: {
+  label?: string;
+  name?: string;
+  login?: boolean;
+}) {
+  const [reveal, show] = useState(false);
   return (
-    <Modal title={login ? "Iniciar sesión" : "Mi cuenta"} close={close}>
-      <div className="body scroll">
-        {login ? (
-          <>
-            <img className="accountLogo" src="./sumaq.png" alt="" />
-            <h3>Espacio del equipo</h3>
-            <p>
-              Usa la cuenta asignada por administración. Los ejemplos de la
-              demostración se conservan en este dispositivo.
-            </p>
-          </>
-        ) : (
-          <div className="example">
-            <div>
-              <h3>{user.name}</h3>
-              <p>
-                {roles[user.role]} · {demo ? "Demostración" : user.username}
-              </p>
-            </div>
-            <ShieldCheck />
+    <label>
+      {label}
+      <span className="secretBox">
+        <input
+          name={name}
+          autoCapitalize="none"
+          required
+          minLength={login ? 1 : 12}
+          maxLength={64}
+          autoComplete={login ? "current-password" : "new-password"}
+          type={reveal ? "text" : "password"}
+          placeholder={
+            login ? "Ingresa tu contraseña" : "De 12 a 64 caracteres"
+          }
+        />
+        <button
+          type="button"
+          className="icon"
+          onClick={() => show(!reveal)}
+          aria-label={reveal ? "Ocultar " + label : "Mostrar " + label}
+        >
+          {reveal ? <EyeOff /> : <Eye />}
+        </button>
+      </span>
+    </label>
+  );
+}
+function Change({ done }: { done: () => void }) {
+  const [msg, set] = useState(""),
+    [busy, lock] = useState(false);
+  return (
+    <form
+      className="stack"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const v = new FormData(e.currentTarget);
+        if (v.get("password") !== v.get("again"))
+          return set("Las contraseñas deben coincidir.");
+        lock(true);
+        set("");
+        try {
+          await command({ action: "change_own", password: v.get("password") });
+          done();
+        } catch (e) {
+          set((e as Error).message);
+        } finally {
+          lock(false);
+        }
+      }}
+    >
+      <Secret label="Nueva contraseña" />
+      <Secret label="Confirmar contraseña" name="again" />
+      <small>
+        Elige una clave diferente. Al guardar tendrás que iniciar sesión
+        nuevamente.
+      </small>
+      {msg && (
+        <p role="alert" className="error">
+          {msg}
+        </p>
+      )}
+      <button disabled={busy} className="primary">
+        <KeyRound />
+        {busy ? "Guardando…" : "Guardar contraseña"}
+      </button>
+    </form>
+  );
+}
+export type Workspace = Awaited<ReturnType<typeof loadTeam>>;
+export function Login({ enter }: { enter: (data: Workspace) => void }) {
+  const [msg, set] = useState(""),
+    [busy, lock] = useState(false),
+    [change, force] = useState(false),
+    [ok, note] = useState("");
+  async function back(success = false) {
+    await db.auth.signOut({ scope: "local" }).catch(() => {});
+    force(false);
+    set("");
+    note(
+      success
+        ? "Contraseña actualizada. Inicia sesión con tu nueva clave."
+        : "",
+    );
+  }
+  async function manual() {
+    try {
+      const r = await import("./reports");
+      await r.download("manual", []);
+    } catch {
+      set("No se pudo abrir el manual. Revisa la conexión.");
+    }
+  }
+  return (
+    <div className="accessPage">
+      <div className="accessCard">
+        <section className="accessArt">
+          <div className="accessUni">
+            <img src="./unaj.png" alt="UNAJ" />
+            <b>
+              Universidad Nacional
+              <br />
+              de Juliaca
+            </b>
           </div>
-        )}
-        {demo && !login ? (
-          <>
-            <h3>Probar otro rol</h3>
+          <div className="intro">
+            <h1>
+              Gestión de riesgos
+              <br /> laborales
+            </h1>
             <p>
-              Estos perfiles solo acceden a los registros de ejemplo de este
-              dispositivo.
+              Identificación de peligros, evaluación de riesgos y medidas de
+              control.
             </p>
-            {members.map((p) => (
-              <button className="member" key={p.id} onClick={() => change(p)}>
-                <Users />
-                {p.name}
-                <small>{roles[p.role]}</small>
+          </div>
+        </section>
+        <section className="accessForm">
+          <div className="brand">
+            <img src="./sumaq.png" alt="" />
+            <div>
+              Sumaq <span>IPERC</span>
+            </div>
+          </div>
+          <h2>{change ? "Cambia tu clave temporal" : "Iniciar sesión"}</h2>
+          <p>
+            {change
+              ? "Define una contraseña personal para acceder a tu área."
+              : "Usa el usuario asignado por administración."}
+          </p>
+          {change ? (
+            <>
+              <Change done={() => back(true)} />
+              <button className="text" onClick={() => back()}>
+                Volver al acceso
               </button>
-            ))}
-            <button className="light" onClick={reset}>
-              <RefreshCw />
-              Restaurar ejemplos
-            </button>
-          </>
-        ) : (
-          <form
-            className="stack"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              error("");
-              success("");
-              const f = e.currentTarget,
-                v = new FormData(f),
-                password = String(v.get("password"));
-              lock(true);
-              try {
-                if (login) {
-                  const result = await db.auth.signInWithPassword({
+            </>
+          ) : (
+            <form
+              className="stack"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                set("");
+                note("");
+                lock(true);
+                const v = new FormData(e.currentTarget);
+                try {
+                  const auth = await db.auth.signInWithPassword({
                     email: account(String(v.get("user"))),
-                    password,
+                    password: String(v.get("password")),
                   });
-                  if (result.error)
+                  if (auth.error)
                     throw Error(
-                      "No se pudo iniciar sesión. Comprueba el usuario, la contraseña y tu conexión.",
+                      "Revisa tu usuario, contraseña y conexión a internet.",
                     );
-                  try {
-                    await reload();
-                  } catch (e) {
-                    await db.auth.signOut({ scope: "local" });
-                    throw e;
-                  }
-                  close();
-                } else {
-                  if (password !== v.get("again"))
-                    throw Error("Las contraseñas deben coincidir.");
-                  const { error } = await db.auth.updateUser({ password });
-                  if (error)
-                    throw Error(
-                      "No se pudo cambiar la clave. Prueba otra contraseña o inicia sesión de nuevo.",
-                    );
-                  f.reset();
-                  success("Contraseña actualizada.");
+                  const data = await loadTeam();
+                  if (data.user.must_change) force(true);
+                  else enter(data);
+                } catch (e) {
+                  await db.auth.signOut({ scope: "local" }).catch(() => {});
+                  set((e as Error).message);
+                } finally {
+                  lock(false);
                 }
-              } catch (e) {
-                error((e as Error).message);
-              } finally {
-                lock(false);
-              }
-            }}
-          >
-            {login ? (
+              }}
+            >
               <label>
                 Usuario
                 <input
                   name="user"
-                  autoComplete="username"
                   required
                   autoCapitalize="none"
-                  placeholder="Tu usuario"
+                  autoComplete="username"
+                  placeholder="Ingresa tu usuario"
                 />
               </label>
-            ) : (
-              <h3>Cambiar contraseña</h3>
-            )}
-            <label>
-              {login ? "Contraseña" : "Nueva contraseña"}
-              <input
-                name="password"
-                type="password"
-                required
-                minLength={login ? 1 : 12}
-                maxLength={64}
-                autoComplete={login ? "current-password" : "new-password"}
-                placeholder={login ? "Tu contraseña" : "Mínimo 12 caracteres"}
-              />
-            </label>
-            {!login && (
-              <label>
-                Confirmar contraseña
-                <input
-                  type="password"
-                  name="again"
-                  required
-                  autoComplete="new-password"
-                />
-              </label>
-            )}
-            {err && (
-              <p className="error" role="alert">
-                {err}
-              </p>
-            )}
-            {result && <p>{result}</p>}
-            <button className="primary" disabled={busy}>
-              {busy
-                ? "Procesando…"
-                : login
-                  ? "Entrar al equipo"
-                  : "Guardar contraseña"}
+              <Secret login />
+              {ok && <p className="notice">{ok}</p>}
+              {msg && (
+                <p className="error" role="alert">
+                  {msg}
+                </p>
+              )}
+              <button disabled={busy} className="primary">
+                <LockKeyhole />
+                {busy ? "Verificando…" : "Ingresar"}
+              </button>
+            </form>
+          )}
+          <div className="accessLinks">
+            <button className="text" onClick={manual}>
+              <FileText />
+              Manual de uso
             </button>
-          </form>
-        )}
-        {!demo && (
-          <button className="light" onClick={logout}>
-            <LogOut />
-            Cerrar sesión
-          </button>
-        )}
+            {!(window as any).Android && (
+              <a href="https://github.com/shonales/sumaq-iperc/releases/latest/download/Sumaq-IPERC.apk">
+                <Smartphone />
+                APK Android
+              </a>
+            )}
+          </div>
+          {!change && (
+            <details>
+              <summary>¿Necesitas ayuda para ingresar?</summary>
+              <small>
+                Pide al administrador de Sumaq que compruebe tu usuario y área o
+                que restablezca la contraseña. El acceso requiere internet.
+              </small>
+            </details>
+          )}
+        </section>
+      </div>
+      <small className="creditLine">
+        Sistemas Integrados de Gestión · Unidad II · Proyecto académico
+      </small>
+    </div>
+  );
+}
+export function Account({
+  user,
+  close,
+  logout,
+}: {
+  user: Person;
+  close: () => void;
+  logout: () => void;
+}) {
+  return (
+    <Modal title="Mi cuenta" close={close}>
+      <div className="body scroll">
+        <div className="example">
+          <div>
+            <h3>{user.name}</h3>
+            <p>
+              @{user.username} · {roles[user.role]}
+            </p>
+            <small>{user.area ?? "Todas las áreas"}</small>
+          </div>
+          <ShieldCheck />
+        </div>
+        <p>{rights[user.role]}</p>
+        <h3>Cambiar contraseña</h3>
+        <Change done={logout} />
+        <button className="light" onClick={logout}>
+          <LogOut />
+          Cerrar sesión
+        </button>
       </div>
     </Modal>
   );
 }
 export function Team({
-  user,
   people,
-  demo,
-  open,
+  areas,
   reload,
 }: {
-  user: Person;
   people: Person[];
-  demo: boolean;
-  open: () => void;
+  areas: string[];
   reload: () => Promise<void>;
 }) {
   const [edit, show] = useState<Person | "new" | null>(null),
     [key, setKey] = useState(false),
     [msg, notify] = useState(""),
-    [busy, lock] = useState(false);
+    [busy, lock] = useState(false),
+    [role, setRole] = useState<Role>("worker");
+  function open(p: Person | "new" | null, k = false) {
+    setKey(k);
+    setRole(p && p !== "new" ? p.role : "worker");
+    notify("");
+    show(p);
+  }
   async function run(body: Record<string, unknown>) {
     notify("");
     lock(true);
@@ -205,39 +318,18 @@ export function Team({
       lock(false);
     }
   }
-  const admin = user.role === "admin";
   return (
     <>
       <div className="line pageTitle">
         <div>
           <h1>Equipo</h1>
-          <p>Personas y permisos de acceso</p>
+          <p>Personas, áreas y permisos</p>
         </div>
-        {demo ? (
-          <button className="primary" onClick={open}>
-            Probar roles
-          </button>
-        ) : (
-          admin && (
-            <button
-              className="primary"
-              onClick={() => {
-                notify("");
-                show("new");
-              }}
-            >
-              <UserPlus />
-              Nueva cuenta
-            </button>
-          )
-        )}
+        <button className="primary" onClick={() => open("new")}>
+          <UserPlus />
+          Nueva cuenta
+        </button>
       </div>
-      {demo && (
-        <p className="notice">
-          Perfiles ficticios. Para administrar usuarios reales, inicia sesión
-          como administrador.
-        </p>
-      )}
       <div className="panel">
         {people.map((p) => (
           <div key={p.id} className="person row wrap">
@@ -245,45 +337,23 @@ export function Team({
             <div className="spacer">
               <b>{p.name}</b>
               <small>
-                @{p.username} · {roles[p.role]}
-                {!p.active ? " · Suspendido" : ""}
+                @{p.username} · {roles[p.role]} · {p.area ?? "Todas las áreas"}
+              </small>
+              <small>
+                {!p.active
+                  ? "Suspendida"
+                  : p.must_change
+                    ? "Cambio de clave pendiente"
+                    : "Activa"}
               </small>
             </div>
-            {admin && !demo && p.role !== "admin" && (
+            {p.role !== "admin" && (
               <>
-                <Select
-                  label={"Rol de " + p.name}
-                  value={p.role}
-                  options={{
-                    worker: roles.worker,
-                    supervisor: roles.supervisor,
-                  }}
-                  onChange={(role) => {
-                    if (
-                      confirm(
-                        "¿Cambiar el rol de " +
-                          p.name +
-                          " a " +
-                          roles[role as "worker" | "supervisor"] +
-                          "?",
-                      )
-                    )
-                      run({
-                        id: p.id,
-                        action: "access",
-                        role,
-                        active: p.active,
-                      });
-                  }}
-                />
-                <button
-                  disabled={busy}
-                  onClick={() => {
-                    notify("");
-                    show(p);
-                    setKey(true);
-                  }}
-                >
+                <button disabled={busy} onClick={() => open(p)}>
+                  <Settings2 />
+                  Permisos
+                </button>
+                <button disabled={busy} onClick={() => open(p, true)}>
                   <KeyRound />
                   Clave
                 </button>
@@ -293,7 +363,7 @@ export function Team({
                     if (
                       confirm(
                         (p.active ? "¿Suspender" : "¿Reactivar") +
-                          " a " +
+                          " el acceso de " +
                           p.name +
                           "?",
                       )
@@ -302,6 +372,7 @@ export function Team({
                         id: p.id,
                         action: "access",
                         role: p.role,
+                        area: p.area,
                         active: !p.active,
                       });
                   }}
@@ -313,102 +384,122 @@ export function Team({
           </div>
         ))}
       </div>
-      {msg && !edit && <p>{msg}</p>}
+      {msg && !edit && <p role="status">{msg}</p>}
       <div className="panel pad">
-        <h2>Permisos del equipo</h2>
+        <h2>Permisos por rol</h2>
         <dl>
-          <div>
-            <dt>Trabajador</dt>
-            <dd>
-              Registra peligros, consulta sus evaluaciones y corrige las que
-              están en revisión u observadas.
-            </dd>
-          </div>
-          <div>
-            <dt>Supervisor SST</dt>
-            <dd>
-              Consulta la matriz completa, revisa planes, verifica controles y
-              reabre registros.
-            </dd>
-          </div>
-          <div>
-            <dt>Administrador</dt>
-            <dd>
-              Además de supervisar, gestiona cuentas, contraseñas y
-              suspensiones.
-            </dd>
-          </div>
+          {Object.entries(roles).map(([r, name]) => (
+            <div key={r}>
+              <dt>{name}</dt>
+              <dd>{rights[r as Role]}</dd>
+            </div>
+          ))}
         </dl>
       </div>
       {edit && (
         <Modal
-          title={edit === "new" ? "Nueva cuenta" : "Nueva clave · " + edit.name}
-          close={() => {
-            show(null);
-            notify("");
-            setKey(false);
-          }}
+          title={
+            edit === "new"
+              ? "Nueva cuenta"
+              : (key ? "Restablecer clave" : "Permisos") + " · " + edit.name
+          }
+          close={() => open(null)}
         >
           <form
-            className="body stack"
+            className="body stack scroll"
             onSubmit={(e) => {
               e.preventDefault();
               const form = Object.fromEntries(new FormData(e.currentTarget));
+              if (
+                edit !== "new" &&
+                !confirm(
+                  key
+                    ? "¿Reemplazar la clave anterior?"
+                    : "¿Aplicar permisos y cerrar la sesión anterior?",
+                )
+              )
+                return;
               run(
                 edit === "new"
-                  ? { action: "create", ...form }
-                  : { action: "password", id: edit.id, ...form },
+                  ? { action: "create", role, ...form }
+                  : key
+                    ? { action: "password", id: edit.id, ...form }
+                    : {
+                        action: "access",
+                        id: edit.id,
+                        role,
+                        active: edit.active,
+                        ...form,
+                      },
               );
             }}
           >
             {edit === "new" && (
               <>
                 <label>
-                  Nombre
+                  Nombre completo
                   <input name="name" minLength={2} maxLength={80} required />
                 </label>
                 <label>
                   Usuario
                   <input
                     name="username"
-                    required
-                    pattern="[a-z0-9._\-]{3,30}"
-                    placeholder="Ej. maria.ramos"
                     autoCapitalize="none"
+                    required
+                    pattern={"[a-z0-9._\\-]{3,30}"}
                   />
-                </label>
-                <label>
-                  Rol
-                  <select name="role">
-                    <option value="worker">Trabajador</option>
-                    <option value="supervisor">Supervisor SST</option>
-                  </select>
+                  <small>
+                    De 3 a 30 caracteres. Usa minúsculas, números, puntos o
+                    guiones.
+                  </small>
                 </label>
               </>
             )}
-            <label>
-              Contraseña temporal
-              <input
-                name="password"
-                minLength={12}
-                maxLength={64}
-                autoComplete="new-password"
-                type={key ? "text" : "password"}
-                placeholder="Mínimo 12 caracteres"
-                required
-              />
-            </label>
-            <label className="row">
-              <input
-                type="checkbox"
-                checked={key}
-                onChange={() => setKey(!key)}
-              />
-              Mostrar clave
-            </label>
-            <small>
-              Entrégala por un medio privado. Pide cambiarla desde Mi cuenta.
-            </small>
+            {!key && (
+              <>
+                <label>
+                  Rol
+                  <Select
+                    label="Rol"
+                    options={{
+                      worker: roles.worker,
+                      supervisor: roles.supervisor,
+                      reader: roles.reader,
+                    }}
+                    value={role}
+                    onChange={(v) => setRole(v as Role)}
+                  />
+                </label>
+                <small className="roleHint">{rights[role]}</small>
+                <label>
+                  Área asignada
+                  <input
+                    list="scopes"
+                    name="area"
+                    minLength={2}
+                    maxLength={110}
+                    autoComplete="off"
+                    placeholder="Selecciona o escribe un área"
+                    defaultValue={edit === "new" ? "" : (edit.area ?? "")}
+                    required
+                  />
+                </label>
+                <datalist id="scopes">
+                  {areas.map((a) => (
+                    <option key={a} value={a} />
+                  ))}
+                </datalist>
+              </>
+            )}
+            {(key || edit === "new") && (
+              <>
+                <Secret label="Contraseña temporal" />
+                <small>
+                  Entrega la clave en privado. El cambio es obligatorio al
+                  ingresar.
+                </small>
+              </>
+            )}
             {msg && <p className="error">{msg}</p>}
             <button disabled={busy} className="primary">
               {busy ? "Guardando…" : "Guardar"}

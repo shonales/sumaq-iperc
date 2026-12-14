@@ -1,61 +1,53 @@
 # Sumaq IPERC
 
-Proyecto académico de la Unidad II de Sistemas Integrados de Gestión, contextualizado para la Universidad Nacional de Juliaca. Permite identificar peligros, evaluar riesgos, proponer controles y hacer seguimiento hasta la verificación. Los casos de práctica y la ilustración del campus son ficticios.
+Aplicativo académico para la Universidad Nacional de Juliaca. Permite registrar peligros, valorar riesgos, asignar controles y conservar el historial de revisión por área. Sistemas Integrados de Gestión, Unidad II. Integrantes M. A. J. A. y T. C. E. R.
 
-[Aplicación web](https://shonales.github.io/sumaq-iperc/) · [APK firmado](https://github.com/shonales/sumaq-iperc/releases/latest/download/Sumaq-IPERC.apk) · [Manual de usuario y administración](public/Manual-Sumaq-IPERC.pdf) · [Plan y revisión del curso](docs/Plan.md)
+[Aplicación web](https://shonales.github.io/sumaq-iperc/) · [APK para Android](https://github.com/shonales/sumaq-iperc/releases/latest/download/Sumaq-IPERC.apk) · [Manual ilustrado](public/Manual-Sumaq-IPERC.pdf) · [Revisión del curso](docs/Plan.md)
 
-![Ilustración del campus](public/campus.webp)
+## Uso
 
-## Demostración
+El acceso a las matrices exige internet y una cuenta concedida por administración. La pantalla de ingreso permite descargar el manual sin credenciales. La primera sesión de una cuenta creada desde Equipo exige cambiar la contraseña temporal. Después de cambiar de rol o área se debe volver a ingresar.
 
-1. Abre la web o instala el APK. La demostración local ofrece 12 ejemplos y tres perfiles simulados. Elige **Nueva evaluación** y el ejemplo **Tránsito por escaleras**.
-2. Revisa la diferencia entre peligro, evento y consecuencia. En la escala del curso, 3 × 4 da 12. Comprueba la medida propuesta y el riesgo residual estimado de 1 × 4.
-3. Envía la ficha. Desde **Modo demo** puedes cambiar de perfil. Un supervisor o administrador aprueba el plan o solicita correcciones. En **Plan de acción** se registra evidencia escrita y se verifica o devuelve el caso.
-4. Filtra y exporta desde **Matriz IPERC**. Excel incluye matriz e historial. PDF usa formato A3 horizontal. **Mi cuenta → Restaurar ejemplos** reinicia solo el conjunto local.
+| Perfil | Permisos |
+| --- | --- |
+| Consulta | Lee y exporta fichas del área asignada. |
+| Trabajador | Además registra y edita sus propias fichas en revisión u observadas. |
+| Supervisor SST | Puede editar fichas pendientes de su área, aprobar el plan, devolverlo, registrar evidencia de verificación y reabrir fichas. |
+| Administrador | Gestiona todas las áreas. Crea cuentas de los otros tres perfiles, cambia sus permisos, restablece claves y suspende o reactiva accesos. |
 
-## Equipo conectado
+Cada ficha corresponde a una actividad y un peligro. En Matriz IPERC selecciona el área para abrir su matriz. Desde Nueva evaluación completa identificación, valoración actual, controles y residual. Las fichas aprobadas pasan al Plan de acción. El cierre necesita evidencia escrita y un residual que haya dejado de ser prioritario. El archivo Excel incluye IPERC e Historial. El informe PDF usa A3 horizontal.
 
-**Iniciar sesión** abre el espacio de trabajo. Administración crea los accesos desde **Equipo**. El perfil trabajador solo consulta sus fichas y corrige las que siguen en revisión o están observadas. Supervisión accede a toda la matriz, devuelve, aprueba, verifica y reabre. Administración también cambia roles, suspende cuentas y restablece claves.
+## Alcance de los datos
 
-La aplicación consulta la base al cambiar el foco, al guardar, al pulsar **En línea** y cada 40 segundos en primer plano. Al recargar o reiniciar hay que volver a iniciar sesión. Los ejemplos no se sincronizan. Se requiere internet para el equipo. No hay cola de escrituras sin conexión.
+Las doce fichas iniciales de seis áreas se cargan en revisión. Se conserva la referencia de origen. Falta contrastar en campo la consulta al personal, los controles vigentes, las medidas y los plazos. Cada área debe validar la metodología y los datos con los responsables de SST antes de cualquier uso institucional. La aplicación no autoriza trabajos ni certifica inspecciones. No se deben registrar datos médicos ni publicar exportaciones con información personal.
 
-## Escalas
+- Química I, II y III emplean índices adaptados de la [R. R. 004-2026-R-UNAJ](https://www.portal.unaj.edu.pe/sites/default/files/Resol-rectorales-2026/ResolucionRectoral-004-2026-R-UNAJ.pdf#page=134).
+- El Laboratorio de cómputo toma la evaluación inicial del [anexo 5 de la RCCO 0124-2025](https://portal.unaj.edu.pe/sites/default/files/Res-Consejo-comision-2025/Resolucion_Consejo_CO-0124-2025.pdf). El residual es una propuesta.
+- Para [Biblioteca Central](https://portal.unaj.edu.pe/sites/default/files/Res-Consejo-comision-2024/Resolucion_Consejo_CO-0241-2024.pdf#page=7) y [Comedor universitario](https://portal.unaj.edu.pe/index.php/node/11352) se proponen valoraciones del curso sobre actividades de esas áreas.
 
-| Método | Cálculo | Interpretación |
-|---|---|---|
-| Curso · 5×5 | Probabilidad × severidad de 1 a 5 | Crítico desde 15 según el Taller 03. Bajo 1–4, moderado 5–9 y alto 10–14 son intervalos propuestos para esta práctica. |
-| Curso · A–E | Consulta en la tabla de la página 14 | Alto 1–8, medio 9–15, bajo 16–25. Se invierte la dirección del riesgo. |
-| UNAJ · Índices | (A + B + C + D) × severidad | Adaptación del formato SST-FT-003. A, B, C y D representan personas expuestas, procedimientos, capacitación y exposición. Las bandas de la R. M. 050-2013-TR se detallan en el manual. |
+La escala 5×5 usa probabilidad por severidad, con atención inmediata desde 15 y tres intervalos inferiores propuestos. La tabla A–E sigue un orden inverso. La escala de índices multiplica la suma de cuatro factores por la severidad. Los gráficos mantienen las escalas separadas.
 
-Los indicadores prioritarios cuentan casos pendientes con riesgo actual alto o crítico, importante o intolerable. Se impide el cierre de esos mismos niveles de riesgo residual. Es una decisión de diseño académico. La estimación no reemplaza la consulta a los trabajadores, la evaluación técnica ni la validación de SST.
+## Arquitectura y pruebas
 
-## Desarrollo y pruebas
+GitHub Pages aloja la interfaz React con TypeScript y Vite. Android incluye los mismos archivos en un WebView y usa el selector nativo para guardar documentos. Supabase Auth gestiona las sesiones. PostgreSQL aplica permisos de lectura por fila. La función equipo valida las operaciones, el ámbito del usuario y la versión de cada ficha antes de escribir. Las sesiones se mantienen en memoria. La aplicación consulta los cambios cada 30 segundos en primer plano, al recuperar el foco y al pulsar En línea.
 
-Se utiliza Node 24, React, TypeScript, Vite, Supabase Auth, PostgreSQL, políticas por fila y una Edge Function. La interfaz se incluye dentro del APK para permitir el modo demo local. El contenedor Android usa WebView con recursos locales HTTPS y el selector nativo de documentos.
+Con Node 24, ejecuta desde la raíz del proyecto
 
 ```sh
 npm ci
-npm run dev
 npm test
 npm run build
 node tests/web.mjs
 ```
 
-La prueba del navegador requiere Google Chrome y admite la variable CHROME_PATH. `tests/cloud.ts` es una prueba de integración para un espacio aislado y administrado por quien ejecuta la prueba. Crea cuentas temporales, verifica controles de acceso y retira sus propios registros. No se ejecuta en GitHub Actions ni forma parte de las pruebas locales por defecto.
+La comprobación de navegador usa Google Chrome y admite CHROME_PATH. Las pruebas autenticadas son opcionales y deben ejecutarse en un entorno autorizado. El archivo tests/cloud.ts utiliza una clave de servidor temporal para retirar únicamente los usuarios y registros que crea durante la prueba. No se ejecuta en Pages.
 
-### Instalación independiente
+## Instalación independiente
 
-- Para otra instalación crea un proyecto Supabase de pruebas y aplica la migración de `supabase/migrations`. Despliega `equipo` con verificación JWT activada. Sustituye la URL y clave publicable de `src/config.ts` y el host autorizado de `android/MainActivity.java`. En `scripts/admin.mjs` adapta la URL al nuevo proyecto.
-- El script de alta inicial requiere una clave de servidor en la variable temporal SUMAQ_SERVER_KEY. Genera la cuenta inicial y un archivo de acceso privado en el directorio superior. Cámbiala al entrar. No incluyas secretos de servidor en Vite, Android, repositorios ni capturas.
-- Las cuentas usan identificadores internos sin correo real. La recuperación de una cuenta de trabajador o supervisor la realiza administración. La cuenta administradora se recupera por el responsable del proyecto en Supabase Auth. Concede acceso solo a usuarios con perfil activo. Las mutaciones usan validación en servidor y control de versión.
-- GitHub Actions ejecuta las pruebas de cálculo y publica únicamente `dist` mediante Pages. Configura Pages con GitHub Actions como origen si mantienes una copia.
+1. Crea un proyecto propio de Supabase. Aplica los archivos de supabase/migrations en orden y despliega la función equipo con verificación JWT. Deshabilita el alta pública de cuentas.
+2. Adapta src/config.ts con la URL y clave publicable. Actualiza también la URL en scripts/admin.mjs y el host permitido en android/MainActivity.java.
+3. Aprovisiona la primera cuenta con scripts/admin.mjs usando SUMAQ_SERVER_KEY en el entorno privado. El archivo de acceso se genera fuera del proyecto. Cambia la contraseña y custodia la credencial. Las claves de servidor y de firma deben permanecer fuera del repositorio y del cliente.
+4. Para cargar las fichas documentales ejecuta `node --import tsx scripts/areas.ts --sql` y revisa el SQL generado antes de aplicarlo a tu base. La referencia única evita duplicados.
+5. Para publicar una copia web habilita GitHub Pages con GitHub Actions. Para el APK usa PowerShell, ANDROID_HOME, plataforma 35, Build Tools 36.0.0 y el JDK de Android Studio. Tras compilar la web ejecuta `./android/build.ps1`. Conserva la firma privada de local para futuras actualizaciones con la misma cuenta de Windows.
 
-### Android
-
-Con PowerShell en Windows, configura ANDROID_HOME, plataforma 35, Build Tools 36.0.0 y el JDK de Android Studio. Ejecuta `npm run build` y luego `./android/build.ps1`. El resultado es `build/Sumaq-IPERC.apk`. Para actualizar la misma instalación conserva la firma en `local`, excluida de Git, y usa la misma cuenta de Windows. El instalador requiere Android 8 o posterior y WebView actualizado.
-
-## Alcance
-
-Sistema educativo independiente. El espacio compartido está destinado a probar el curso con datos simulados. Sin validación institucional, firma digital ni adjuntos de evidencia. Antes de un uso real deben definirse la custodia de datos, la segregación por dependencias, la continuidad del servicio, el respaldo y los criterios oficiales de cada área. No publiques datos personales o de salud. Las exportaciones quedan a cargo del usuario.
-
-La [identidad visual](docs/Identidad.md) se creó para este ejercicio. Los materiales originales del curso no se incluyen en el repositorio.
+El APK requiere Android 8 o posterior y un WebView actualizado. Los cambios se guardan en línea. El equipo administrador de la instalación es responsable de respaldos, privacidad de las exportaciones y recuperación de la cuenta inicial.

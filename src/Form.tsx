@@ -12,7 +12,7 @@ import {
   score,
   validate,
 } from "./model";
-import { samples, template } from "./data";
+
 import { Modal, Select, Rating, ScoreText, code } from "./ui";
 const steps = [
   "Identificación",
@@ -24,14 +24,20 @@ export function Editor({
   item,
   close,
   save,
-  demo,
+  areas,
+  fixedArea,
+  preferred,
 }: {
   item?: Item;
   close: () => void;
   save: (data: Entry) => Promise<void>;
-  demo: boolean;
+  areas: string[];
+  fixedArea: string | null;
+  preferred: string;
 }) {
-  const [d, set] = useState<Entry>(item?.data ?? empty()),
+  const [d, set] = useState<Entry>(
+      item?.data ?? { ...empty(), area: fixedArea ?? preferred },
+    ),
     [step, go] = useState(0),
     [err, error] = useState(""),
     [busy, lock] = useState(false);
@@ -51,6 +57,7 @@ export function Editor({
   function field(k: keyof Entry, name: string, example: string, long = false) {
     const attrs = {
       placeholder: example,
+      readOnly: k === "area" && !!fixedArea,
       required: true,
       maxLength: 500,
       value: d[k] as string,
@@ -119,34 +126,16 @@ export function Editor({
         <div ref={top} className="body scroll">
           {step === 0 && (
             <>
-              {demo && !item && (
-                <div className="example">
-                  <b>Practica con un ejemplo</b>
-                  <Select
-                    label="Ejemplo"
-                    value=""
-                    options={{
-                      "": "Elegir actividad",
-                      ...Object.fromEntries(
-                        samples.map((r, i) => [String(i + 1), r[1]]),
-                      ),
-                    }}
-                    onChange={(v) => {
-                      if (v) patch(template(+v - 1));
-                    }}
-                  />
-                </div>
-              )}
               <h3>¿Dónde se realiza la actividad?</h3>
               <div className="fields">
-                {field("area", "Área o ambiente", "Laboratorio de cómputo")}
+                {field("area", "Área o ambiente", "Elige o escribe el área")}
                 <datalist id="areas">
-                  {[...new Set(samples.map((r) => r[0]))].map((x) => (
+                  {areas.map((x) => (
                     <option key={x}>{x}</option>
                   ))}
                 </datalist>
-                {field("process", "Proceso", "Soporte informático")}
-                {field("position", "Puesto de trabajo", "Técnico de soporte")}
+                {field("process", "Proceso", "Indica el proceso")}
+                {field("position", "Puesto de trabajo", "Puesto evaluado")}
                 <label>
                   Tipo de tarea
                   <Select
@@ -156,7 +145,7 @@ export function Editor({
                     onChange={(situation) => patch({ situation })}
                   />
                 </label>
-                {field("activity", "Actividad", "Conexión de equipos")}
+                {field("activity", "Actividad", "Describe la tarea concreta")}
                 <label>
                   Tipo de peligro
                   <Select
@@ -172,22 +161,22 @@ export function Editor({
                 {field(
                   "hazard",
                   "Peligro · fuente o situación",
-                  "Cables en zona de paso",
+                  "Identifica la fuente del daño",
                 )}
                 {field(
                   "risk",
                   "Riesgo · qué podría ocurrir",
-                  "Tropiezo y caída",
+                  "Describe el evento posible",
                 )}
                 {field(
                   "harm",
                   "Consecuencia · daño posible",
-                  "Golpes o contusiones",
+                  "Indica el daño previsto",
                 )}
                 {field(
                   "consultation",
                   "Consulta y condiciones de exposición",
-                  "Aportes del equipo o consulta pendiente",
+                  "Aportes del equipo del puesto evaluado",
                 )}
               </div>
               <p className="hint">

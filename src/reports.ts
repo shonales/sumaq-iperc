@@ -8,26 +8,23 @@ const colors: Record<string, string> = {
   orange: "#FFE3C6",
   red: "#FFDADC",
 };
-export async function download(kind: string, list: Item[], demo: boolean) {
+export async function download(kind: string, list: Item[]) {
   const title = "Matriz IPERC · Universidad Nacional de Juliaca";
   const label =
-    (demo ? "Demostración · Datos ficticios" : "Espacio del equipo") +
+    "Seguridad y salud en el trabajo" +
     "   /   Proyecto académico   /   " +
     today();
   const name =
     kind === "manual"
       ? "Manual-Sumaq-IPERC.pdf"
-      : "IPERC-" +
-        (demo ? "Demo-" : "") +
-        today() +
-        "." +
-        (kind === "pdf" ? "pdf" : "xlsx");
+      : "IPERC-" + today() + "." + (kind === "pdf" ? "pdf" : "xlsx");
   let blob: Blob;
   if (kind === "manual") {
     const res = await fetch("./Manual-Sumaq-IPERC.pdf");
     if (!res.ok) throw Error("Manual no disponible.");
     blob = await res.blob();
-    if (await blob.slice(0, 5).text() !== "%PDF-") throw Error("No se encontró el manual en este servidor.");
+    if ((await blob.slice(0, 5).text()) !== "%PDF-")
+      throw Error("No se encontró el manual en este servidor.");
   } else if (kind === "excel") {
     const write = (await import("write-excel-file/browser")).default;
     const header = [
@@ -60,6 +57,7 @@ export async function download(kind: string, list: Item[], demo: boolean) {
       "Registro por",
       "Última nota",
       "Versión",
+      "Fuente inicial",
     ];
     const data: SheetData = [
       header.map((value) => ({
@@ -107,6 +105,7 @@ export async function download(kind: string, list: Item[], demo: boolean) {
         r.history[0].by,
         r.history.at(-1)!.comment,
         r.revision,
+        r.reference ?? "Registro de área",
       ];
       data.push(
         row.map((value, j) => ({
@@ -124,7 +123,13 @@ export async function download(kind: string, list: Item[], demo: boolean) {
       );
     });
     const log: SheetData = [
-      [title, label],
+      [
+        { value: title, columnSpan: 2, fontWeight: "bold" },
+        null,
+        { value: label, columnSpan: 3 },
+        null,
+        null,
+      ],
       ["Código", "Fecha (Lima)", "Usuario", "Acción", "Nota"],
       ...list.flatMap((r) =>
         r.history.map((h) => [
@@ -138,7 +143,7 @@ export async function download(kind: string, list: Item[], demo: boolean) {
     ];
     blob = await write([
       {
-        sheet: demo ? "IPERC Demo" : "IPERC",
+        sheet: "IPERC",
         data,
         columns: header.map((_, i) => ({
           width: [0, 14, 15, 22, 23, 28].includes(i)
@@ -166,6 +171,9 @@ export async function download(kind: string, list: Item[], demo: boolean) {
       unit: "mm",
       format: "a3",
     });
+    const logo = new Uint8Array(
+      await (await fetch("./unaj.png")).arrayBuffer(),
+    );
     const cells = list.map((r) => {
       const d = r.data;
       const val = (a: number[]) => {
@@ -174,14 +182,18 @@ export async function download(kind: string, list: Item[], demo: boolean) {
       };
       return [
         code(r) + "\n" + d.area + "\n" + d.process + "\n" + d.position,
-        d.activity + "\n" + d.situation + "\nConsulta: " + d.consultation,
+        d.activity +
+          "\n" +
+          d.situation +
+          "\nConsulta: " +
+          (d.consultation || "Pendiente"),
         d.type + "\n" + d.hazard,
         d.risk + "\nDaño: " + d.harm,
-        d.existing,
+        d.existing || "Por verificar",
         methods[d.method] + "\n" + val(d.initial),
         d.hierarchy.join(", ") + "\n" + d.measure,
         val(d.residual),
-        d.responsible + "\n" + d.due,
+        d.responsible + "\n" + (d.due || "Por definir"),
         states[r.status] +
           "\n" +
           r.history.at(-1)!.by +
@@ -235,11 +247,12 @@ export async function download(kind: string, list: Item[], demo: boolean) {
           .setTextColor("#075D58")
           .setFontSize(18)
           .setFont("helvetica", "bold")
-          .text(title, 12, 15);
+          .text(title, 63, 15);
+        doc.addImage(logo, "PNG", 12, 10, 43, 10.61, "unaj", "FAST");
         doc
           .setFontSize(10)
           .setFont("helvetica", "normal")
-          .text(label, 12, 23)
+          .text(label, 63, 23)
           .text("Sumaq IPERC   /   " + pageNumber, 407, 15, { align: "right" });
         doc
           .setFontSize(9)

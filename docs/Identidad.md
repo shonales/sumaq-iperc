@@ -4,6 +4,8 @@ El nombre Sumaq IPERC identifica este proyecto académico. El sol y las montaña
 
 Generación con la herramienta integrada ImageGen. Las versiones web se optimizaron con Sharp.
 
+El archivo public/unaj.png contiene el logotipo facilitado por el grupo para identificar a la universidad en el trabajo académico. La ilustración y el escudo del aplicativo son elementos independientes.
+
 ## Ícono · public/icon.png
 
 Use case: logo-brand. Square full-bleed Android launcher icon for Sumaq, a Peruvian university workplace safety tool. One extremely simple graphic mark, a sturdy white geometric shield silhouette with generous negative space carved out in a continuous soaring Andean double mountain peak, and a small bright golden sun circle above one peak inside the shield, all centered on a flat deep saturated teal (#006962) edge-to-edge square field. Bold thick shapes, precise balanced optical spacing, modern Swiss vector logo design, readable at 32px. The shield occupies the central 68 percent of the canvas. No letters, text, outlines around the canvas, rounded outside corners, mockups, gloss, gradients or shadows.
